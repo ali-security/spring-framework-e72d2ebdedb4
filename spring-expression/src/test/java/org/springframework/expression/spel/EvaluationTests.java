@@ -20,12 +20,15 @@ import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import org.springframework.core.SpringProperties;
 import org.springframework.core.convert.TypeDescriptor;
@@ -219,6 +222,29 @@ public class EvaluationTests extends AbstractExpressionTests {
 	}
 
 	@Test
+	void maxOperationsLimitsSelectionOverNonMatchingElementsByDefault() {
+		List<Integer> numbers = new ArrayList<>();
+		Map<Integer, Integer> numbersMap = new LinkedHashMap<>();
+		for (int i = 0; i < 2 * SpelParserConfiguration.DEFAULT_MAX_OPERATIONS; i++) {
+			numbers.add(i);
+			numbersMap.put(i, i);
+		}
+		EvaluationContext context = SimpleEvaluationContext.forReadOnlyDataBinding().build();
+		for (String expression : new String[] {"#root.?[false]", "#root.^[false]", "#root.$[false]"}) {
+			Expression expr = new SpelExpressionParser().parseExpression(expression);
+			for (Object rootObject : new Object[] {numbers, numbers.toArray(new Integer[0]), numbersMap}) {
+				assertThatExceptionOfType(SpelEvaluationException.class)
+						.as(expression)
+						.isThrownBy(() -> expr.getValue(context, rootObject))
+						.satisfies(ex -> {
+							assertThat(ex.getMessageCode()).isEqualTo(SpelMessage.MAX_OPERATIONS_EXCEEDED);
+							assertThat(ex.getInserts()).containsExactly(SpelParserConfiguration.DEFAULT_MAX_OPERATIONS);
+						});
+			}
+		}
+	}
+
+	@Test
 	void maxOperationsLimitsLargeInlineListLiteralByDefault() {
 		String expression = inlineListOfSize(12_000);
 		SpelParserConfiguration configuration = new SpelParserConfiguration(null, null, false, false, 0, 100_000);
@@ -229,6 +255,20 @@ public class EvaluationTests extends AbstractExpressionTests {
 					assertThat(ex.getMessageCode()).isEqualTo(SpelMessage.MAX_OPERATIONS_EXCEEDED);
 					assertThat(ex.getInserts()).containsExactly(SpelParserConfiguration.DEFAULT_MAX_OPERATIONS);
 				});
+	}
+
+	/**
+	 * The inline list tracks 3 operations (1 for the list and 1 for each element),
+	 * and the between operator tracks 1 operation for each comparison.
+	 */
+	@ParameterizedTest
+	@CsvSource({
+		"0,  4",
+		"5,  5",
+		"11, 5"
+	})
+	void betweenOperatorTracksEachComparison(int value, int expectedOperations) {
+		assertMaxOperations("#root between {1, 10}", value, expectedOperations);
 	}
 
 	private static String inlineListOfSize(int size) {

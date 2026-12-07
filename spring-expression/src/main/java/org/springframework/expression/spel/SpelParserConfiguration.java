@@ -115,8 +115,11 @@ public class SpelParserConfiguration {
 
 	/**
 	 * Create a new {@code SpelParserConfiguration} instance.
+	 * <p><strong>WARNING</strong>: Enabling compilation for expressions from
+	 * untrusted sources removes the safety guards supported in interpreted mode.
 	 * @param compilerMode the compiler mode for the parser
 	 * @param compilerClassLoader the ClassLoader to use as the basis for expression compilation
+	 * @see org.springframework.expression.EvaluationContext#isCompilationSupported()
 	 */
 	public SpelParserConfiguration(@Nullable SpelCompilerMode compilerMode, @Nullable ClassLoader compilerClassLoader) {
 		this(compilerMode, compilerClassLoader, false, false, Integer.MAX_VALUE);
@@ -176,6 +179,11 @@ public class SpelParserConfiguration {
 
 	/**
 	 * Create a new {@code SpelParserConfiguration} instance.
+	 * <p>The {@code maximumOperations} limit applies to the number of operations
+	 * performed &mdash; for example, operator evaluations, property accesses,
+	 * method invocations, and each element processed by the selection and
+	 * projection operators. It does not take into account the cost of an
+	 * individual operation.
 	 * @param compilerMode the compiler mode that parsers using this configuration
 	 * should use; must not be {@code null}
 	 * @param compilerClassLoader the {@code ClassLoader} to use as the basis for
@@ -283,6 +291,7 @@ public class SpelParserConfiguration {
 	 * Return the maximum number of operations permitted during SpEL expression
 	 * evaluation.
 	 * @since 5.3.39
+	 * @see #SpelParserConfiguration(SpelCompilerMode, ClassLoader, boolean, boolean, int, int, int)
 	 */
 	public int getMaximumOperations() {
 		return this.maximumOperations;
