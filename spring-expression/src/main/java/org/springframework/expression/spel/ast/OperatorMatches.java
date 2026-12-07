@@ -74,6 +74,7 @@ public class OperatorMatches extends Operator {
 					SpelMessage.INVALID_SECOND_OPERAND_FOR_MATCHES_OPERATOR, right);
 		}
 
+		state.trackOperation();
 		try {
 			String rightString = (String) right;
 			Pattern pattern = this.patternCache.get(rightString);
