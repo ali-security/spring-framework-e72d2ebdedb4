@@ -90,6 +90,33 @@ class OperatorMatchesTests {
 	}
 
 	@Test
+	void overlyLongRegexIsRejectedBeforeCompilationAndNeverCached() throws Exception {
+		SpelExpression expression = parseMatchesExpression();
+		StandardEvaluationContext context = new StandardEvaluationContext();
+		context.setVariable("input", "abc");
+
+		StringBuilder regex = new StringBuilder("abc|");
+		while (regex.length() < 1000) {
+			regex.append('x');
+		}
+		context.setVariable("regex", regex.toString());
+		assertThat(expression.getValue(context, Boolean.class)).isTrue();
+		assertThat(patternCache(expression).size()).isEqualTo(1);
+
+		// 1001 characters and syntactically invalid: the length threshold must be
+		// enforced before any attempt to compile (or cache) the regular expression.
+		regex.append('(');
+		assertThat(regex).hasSize(1001);
+		context.setVariable("regex", regex.toString());
+		for (int i = 0; i < 2; i++) {
+			assertThatExceptionOfType(SpelEvaluationException.class)
+					.isThrownBy(() -> expression.getValue(context, Boolean.class))
+					.satisfies(ex -> assertThat(ex.getMessageCode()).isEqualTo(SpelMessage.MAX_REGEX_LENGTH_EXCEEDED));
+		}
+		assertThat(patternCache(expression).size()).isEqualTo(1);
+	}
+
+	@Test
 	void matchesEvaluatesPositivelyAndNegatively() {
 		StandardEvaluationContext context = new StandardEvaluationContext();
 		assertThat(parser.parseExpression("'5.00' matches '^-?\\d+(\\.\\d{2})?$'")
