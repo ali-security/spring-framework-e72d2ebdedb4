@@ -89,6 +89,41 @@ public class ArrayConstructorTests extends AbstractExpressionTests {
 	}
 
 	@Test
+	public void createArrayWithTooManyElements() {
+		// one-dimensional: at the threshold
+		evaluateAndCheckError("new int[262144]", SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+		evaluateAndCheckError("new String[262144]", SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+		// one-dimensional: far beyond the threshold
+		evaluateAndCheckError("new int[2147483647]", SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+		evaluateAndCheckError("new long[1024 * 1024 * 1024]", SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+		// multi-dimensional: product of the dimensions at the threshold
+		evaluateAndCheckError("new int[512][512]", SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+		evaluateAndCheckError("new int[64][64][64]", SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+		// multi-dimensional: product of the dimensions far beyond the threshold
+		evaluateAndCheckError("new int[1024][1024][1024]", SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+		evaluateAndCheckError("new String[1024][1024][1024]", SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+		// multi-dimensional: product of the dimensions overflows int
+		evaluateAndCheckError("new int[65536][65536]", SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+		evaluateAndCheckError("new int[2][2147483647]", SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+		// The product of all dimension sizes stays just under the threshold, but Java
+		// allocates an array object at every nesting level, so the total number of
+		// array objects created (1 root + 262143 sub-arrays) meets the threshold.
+		evaluateAndCheckError("new int[262143][1]", SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+		evaluateAndCheckError("new int[262143][1][1][1][1][1][1][1][1][1][1]",
+				SpelMessage.MAX_ARRAY_ELEMENTS_THRESHOLD_EXCEEDED, 0, 262144);
+	}
+
+	@Test
+	public void createArrayJustBelowMaxElements() {
+		evaluate("new int[262143].length", 262143, Integer.class);
+		evaluate("new int[511][512].length", 511, Integer.class);
+		evaluate("new int[63][64][64].length", 63, Integer.class);
+		// 1 root array + 262142 sub-arrays = 262143 array objects, just under the
+		// MAX_ARRAY_ELEMENTS threshold, so this must not be rejected.
+		evaluate("new int[262142][1].length", 262142, Integer.class);
+	}
+
+	@Test
 	public void typeArrayConstructors() {
 		evaluate("new String[]{'a','b','c','d'}[1]", "b", String.class);
 		evaluateAndCheckError("new String[]{'a','b','c','d'}.size()", SpelMessage.METHOD_NOT_FOUND, 30, "size()",
